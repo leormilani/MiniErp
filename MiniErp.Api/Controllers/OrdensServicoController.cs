@@ -66,4 +66,35 @@ public class OrdensServicoController : ControllerBase
 
         return Ok(resultado.Ordem);
     }
+    [HttpPost("{id:int}/executar")]
+    public async Task<ActionResult<OrdemServico>> Executar(int id)
+    {
+        var resultado = await _service.ExecutarAsync(id);
+        if (!resultado.Ok || resultado.Ordem is null)
+            return Conflict(resultado.Erro);
+
+        return Ok(resultado.Ordem);
+    }
+
+    [HttpPost("{id:int}/concluir")]
+    public async Task<ActionResult<OrdemServico>> Concluir(int id)
+    {
+        var resultado = await _service.ConcluirAsync(id);
+        if (!resultado.Ok || resultado.Ordem is null)
+            return Conflict(resultado.Erro);
+
+        return Ok(resultado.Ordem);
+    }
+
+    [HttpPost("{id:int}/cancelar")]
+    public async Task<ActionResult<OrdemServico>> Cancelar(int id)
+    {
+        var resultado = await _service.CancelarAsync(id);
+        if (!resultado.Ok || resultado.Ordem is null)
+            return Conflict(resultado.Erro);
+
+        return Ok(resultado.Ordem);
+    }
+
+    
 }

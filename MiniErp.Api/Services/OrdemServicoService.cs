@@ -134,66 +134,76 @@ public class OrdemServicoService
 
         return (true, null, ordem);
     }
-    public async Task<OrdemServico> ExecutarAsync(int id)
-{
-    var os = await _context.OrdensServico
-        .Include(o => o.Itens)
-        .FirstOrDefaultAsync(o => o.Id == id)
-        ?? throw new KeyNotFoundException("Ordem de serviço não encontrada.");
-
-    if (os.Status != StatusOrdemServico.Aprovada)
-        throw new InvalidOperationException("Apenas OS aprovada pode iniciar execução.");
-
-    os.Status = StatusOrdemServico.EmExecucao;
-    await _context.SaveChangesAsync();
-    return os;
-}
-
-public async Task<OrdemServico> ConcluirAsync(int id)
-{
-    var os = await _context.OrdensServico
-        .Include(o => o.Itens)
-        .FirstOrDefaultAsync(o => o.Id == id)
-        ?? throw new KeyNotFoundException("Ordem de serviço não encontrada.");
-
-    if (os.Status != StatusOrdemServico.EmExecucao)
-        throw new InvalidOperationException("Apenas OS em execução pode ser concluída.");
-
-    os.Status = StatusOrdemServico.Concluida;
-    os.ConcluidaEm = DateTime.UtcNow;
-    await _context.SaveChangesAsync();
-    return os;
-}
-
-public async Task<OrdemServico> CancelarAsync(int id)
-{
-    var os = await _context.OrdensServico
-        .Include(o => o.Itens)
-        .FirstOrDefaultAsync(o => o.Id == id)
-        ?? throw new KeyNotFoundException("Ordem de serviço não encontrada.");
-
-    if (os.Status == StatusOrdemServico.Concluida)
-        throw new InvalidOperationException("OS concluída não pode ser cancelada.");
-
-    if (os.Status == StatusOrdemServico.Cancelada)
-        return os;
-
-    await using var tx = await _context.Database.BeginTransactionAsync();
-
-    foreach (var item in os.Itens.Where(i => i.EstoqueBaixado))
+    public async Task<(bool Ok, string? Erro, OrdemServico? Ordem)> ExecutarAsync(int id)
     {
-        var catalogo = await _context.ItensCatalogo.FindAsync(item.ItemCatalogoId);
-        if (catalogo is not null && catalogo.Tipo == TipoItem.Produto)
-        {
-            catalogo.EstoqueAtual += item.Quantidade;
-        }
-        item.EstoqueBaixado = false;
+        var os = await _context.OrdensServico
+            .Include(o => o.Itens)
+            .ThenInclude(i => i.ItemCatalogo)
+            .FirstOrDefaultAsync(o => o.Id == id);
+
+        if (os is null)
+            return (false, "Ordem de serviço não encontrada.", null);
+
+        if (os.Status != StatusOrdemServico.Aprovada)
+            return (false, $"Apenas OS aprovada pode iniciar execução (status atual: {os.Status}).", null);
+
+        os.Status = StatusOrdemServico.EmExecucao;
+        await _context.SaveChangesAsync();
+        return (true, null, os);
     }
 
-    os.Status = StatusOrdemServico.Cancelada;
-    await _context.SaveChangesAsync();
-    await tx.CommitAsync();
+    public async Task<(bool Ok, string? Erro, OrdemServico? Ordem)> ConcluirAsync(int id)
+    {
+        var os = await _context.OrdensServico
+            .Include(o => o.Itens)
+            .ThenInclude(i => i.ItemCatalogo)
+            .FirstOrDefaultAsync(o => o.Id == id);
 
-    return os;
+        if (os is null)
+            return (false, "Ordem de serviço não encontrada.", null);
+
+        if (os.Status != StatusOrdemServico.EmExecucao)
+            return (false, $"Apenas OS em execução pode ser concluída (status atual: {os.Status}).", null);
+
+        os.Status = StatusOrdemServico.Concluida;
+        os.ConcluidaEm = DateTime.UtcNow;
+        await _context.SaveChangesAsync();
+        return (true, null, os);
+    }
+
+    public async Task<(bool Ok, string? Erro, OrdemServico? Ordem)> CancelarAsync(int id)
+    {
+        var os = await _context.OrdensServico
+            .Include(o => o.Itens)
+            .ThenInclude(i => i.ItemCatalogo)
+            .FirstOrDefaultAsync(o => o.Id == id);
+
+        if (os is null)
+            return (false, "Ordem de serviço não encontrada.", null);
+
+        if (os.Status == StatusOrdemServico.Concluida)
+            return (false, "OS concluída não pode ser cancelada.", null);
+
+        if (os.Status == StatusOrdemServico.Cancelada)
+            return (true, null, os);
+
+        await using var tx = await _context.Database.BeginTransactionAsync();
+
+        foreach (var item in os.Itens.Where(i => i.EstoqueBaixado))
+        {
+            var catalogo = item.ItemCatalogo ?? await _context.ItensCatalogo.FindAsync(item.ItemCatalogoId);
+            if (catalogo is not null && catalogo.Tipo == TipoItem.Produto)
+            {
+                catalogo.EstoqueAtual += item.Quantidade;
+            }
+            item.EstoqueBaixado = false;
+        }
+
+        os.Status = StatusOrdemServico.Cancelada;
+        await _context.SaveChangesAsync();
+        await tx.CommitAsync();
+
+        return (true, null, os);
+    }
 }
-}
+    
