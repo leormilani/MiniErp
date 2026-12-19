@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="MiniErp.Api/MiniErp.Api.csproj" />
+  <Project Path="MiniErp.Tests/MiniErp.Tests.csproj" />
+</Solution>
