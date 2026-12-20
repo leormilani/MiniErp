@@ -21,30 +21,20 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 
 builder.Services.AddCors(options =>
 {
-    options.AddPolicy("FrontendDev", policy =>
-        policy.WithOrigins("http://localhost:5173")
-              .AllowAnyHeader()
-              .AllowAnyMethod());
-});
-
-builder.Services.AddCors(options =>
-{
     options.AddPolicy("FrontendPolicy", policy =>
-    {
         policy.WithOrigins(
                 "http://localhost:5173",
                 "https://minierp-web-nine.vercel.app"
             )
             .AllowAnyHeader()
-            .AllowAnyMethod();
-    });
+            .AllowAnyMethod());
 });
 
 var app = builder.Build();
 
 using (var scope = app.Services.CreateScope())
 {
-    var db = scope.ServiceProvider.GetRequiredService<AppDbContext>(); // ajuste para o nome do seu DbContext
+    var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
     db.Database.Migrate();
 }
 
@@ -53,9 +43,8 @@ if (app.Environment.IsDevelopment())
     app.MapOpenApi();
 }
 
-app.UseCors("FrontendDev");
+app.UseCors("FrontendPolicy");
 
-app.UseHttpsRedirection();
 app.UseAuthorization();
 app.MapControllers();
 
